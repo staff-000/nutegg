@@ -7,6 +7,19 @@
     15, 16,
   ]);
 
+  function isSpeedControllableVideo(video) {
+    if (!video || video.closest?.('[data-livephoto],[data-live-photo]')) return false;
+    const sources = [video.currentSrc, video.src,
+      ...Array.from(video.querySelectorAll?.('source[src]') || [], source => source.src)];
+    return !sources.some(src => {
+      if (!src) return false;
+      try {
+        const url = new URL(src, video.ownerDocument?.baseURI);
+        return Array.from(url.searchParams.keys()).some(key => /^(?:livephoto|live_photo)$/i.test(key));
+      } catch { return false; }
+    });
+  }
+
   function rateToVideoSpeedIndex(rate) {
     const num = Number(rate);
     if (!Number.isFinite(num) || num <= 0) return 3; // 1x
@@ -83,6 +96,7 @@
   }
 
   const exported = {
+    isSpeedControllableVideo,
     VIDEO_SPEED_STOPS,
     rateToVideoSpeedIndex,
     videoSpeedIndexToRate,

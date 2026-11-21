@@ -44,6 +44,17 @@ function loadPopupHtmlDom() {
 }
 
 describe('Video Speed Adjuster', () => {
+  it('excludes live-photo sources and markers from speed overlays without excluding ordinary short videos', () => {
+    const dom = new JSDOM('<div><video id="live" src="https://video.weibo.com/media/play?livephoto=https%3A%2F%2Fexample.com%2Fphoto.mov"></video></div><div data-live-photo><video id="marked" src="blob:photo"></video></div><video id="track"><source src="https://example.com/play?live_photo=1"></video>', { url: 'https://weibo.com/' });
+    const doc = dom.window.document;
+    for (const video of doc.querySelectorAll('video')) assert.equal(videoSpeedShared.isSpeedControllableVideo(video), false);
+    assert.equal(findMountTarget(doc, 'weibo.com', true), null);
+    const normal = doc.createElement('video'); normal.src = 'https://example.com/short.mov'; doc.body.append(normal);
+    assert.equal(videoSpeedShared.isSpeedControllableVideo(normal), true);
+    assert.equal(findMountTarget(doc, 'weibo.com', true).video, normal);
+    dom.window.close();
+  });
+
   it('panel speed shortcuts preserve message input, rich editors, shadow fields, and IME composition', () => {
     const { InteractionAction } = require('../src/popup/action/interaction.js');
     const dom = new JSDOM('<input><textarea></textarea><div contenteditable="true"><span>Message</span></div><div role="textbox"><span>Editor</span></div>');

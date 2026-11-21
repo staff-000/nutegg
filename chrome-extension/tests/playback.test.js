@@ -269,3 +269,23 @@ test('message editors keep speed shortcut characters and receive their keyboard 
   }
   assert.equal(received, targets.length * 4);
 });
+
+test('live photos never receive preferred speeds, panel commands, or keyboard shortcuts', async t => {
+  const f = setup(t, '<video src="https://video.weibo.com/media/play?livephoto=https%3A%2F%2Fexample.com%2Fphoto.mov"></video>');
+  f.navigate('https://weibo.com/');
+  const video = f.win.document.querySelector('video'); player(video);
+  let writes = 0, rate = 1;
+  Object.defineProperty(video, 'playbackRate', { get: () => rate, set: value => { writes++; rate = value; } });
+  assert.equal((await f.extractor.getPagePosition(42, null, { preferredRate: 3 })).type, 'text');
+  await assert.rejects(f.extractor.setPlaybackRate(42, 2), { code: 'player_unavailable' });
+  for (const key of ['+', '-']) {
+    assert.equal(f.win.document.dispatchEvent(new f.win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), true);
+  }
+  assert.equal(writes, 0);
+  assert.equal(rate, 1);
+  const normal = f.win.document.createElement('video'); normal.src = 'https://example.com/movie.mp4';
+  f.win.document.body.append(normal); player(normal);
+  assert.equal((await f.extractor.setPlaybackRate(42, 2)).playbackRate, 2);
+  assert.equal(normal.playbackRate, 2);
+  assert.equal(writes, 0);
+});

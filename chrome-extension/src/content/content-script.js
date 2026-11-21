@@ -195,6 +195,7 @@ function collectShadowVideos(root, results, visited) {
 }
 
 function pickPreferredVideo(candidates) {
+  candidates = candidates?.filter(video => globalThis.NutEggVideoSpeed?.isSpeedControllableVideo?.(video) !== false);
   if (!candidates || candidates.length === 0) return null;
   return (
     candidates.find(v => v.readyState > 0 && !v.paused && (v.currentSrc || v.src)) ||
@@ -239,7 +240,7 @@ var VIDEO_PLAYER_STRATEGIES = [
 function nuteggPlaybackPlayer() {
   for (const strategy of VIDEO_PLAYER_STRATEGIES) {
     const video = strategy.resolve();
-    if (video) return video;
+    if (video && globalThis.NutEggVideoSpeed?.isSpeedControllableVideo?.(video) !== false) return video;
   }
   return null;
 }
@@ -253,6 +254,7 @@ function nuteggPlaybackOwned(message) {
   );
 }
 function nuteggApplyPlaybackRate(video, rate) {
+  if (globalThis.NutEggVideoSpeed?.isSpeedControllableVideo?.(video) === false) throw new Error('player_unavailable');
   const rounded = Math.round(rate * 100) / 100;
   video.playbackRate = rounded;
   if (Math.abs(video.playbackRate - rounded) > 0.01) throw new Error('rate_failed');
