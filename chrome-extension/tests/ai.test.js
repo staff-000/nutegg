@@ -63,6 +63,34 @@ test('thought-only API responses fail with safe completion metadata instead of b
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('Claude API replies skip thinking blocks and report truncation when no answer remains', async (t) => {
+  const config = resolveConfig({ aiProvider: 'anthropic', aiApiKey: 'key', aiModel: 'claude-haiku-5-5' });
+  const thinking = [
+    { type: 'thinking', thinking: 'PRIVATE_THOUGHT', signature: 'sig' },
+    { type: 'redacted_thinking', data: 'opaque' },
+  ];
+  const reply = (content, stop_reason) => new Response(JSON.stringify({
+    id: 'msg_1',
+    model: 'claude-haiku-5-5',
+    content,
+    stop_reason,
+    usage: { input_tokens: 3, output_tokens: 9 },
+  }));
+
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    reply([...thinking, { type: 'text', text: 'ANSWER' }], 'end_turn')
+  );
+  assert.equal(await NutEggAI.chatAI('prompt', 800, config), 'ANSWER');
+
+  fetch.mock.mockImplementation(async () => reply(thinking, 'max_tokens'));
+  await assert.rejects(NutEggAI.chatAI('prompt', 800, config), error => {
+    assert.equal(error.code, 'invalid_response');
+    assert.equal(error.completion.finishReason, 'length');
+    assert.doesNotMatch(JSON.stringify(error), /PRIVATE_THOUGHT/);
+    return true;
+  });
+});
+
 test('subscription auth normalization strips API credentials and is idempotent', async () => {
   for (const provider of ['google', 'openai', 'anthropic']) {
     for (const prefix of ['ai', 'chromeAi']) {

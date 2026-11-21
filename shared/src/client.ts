@@ -3,7 +3,7 @@ import { creditMessage, creditMessages, type CreditMessageKey, type CreditMessag
 // NutEgg Unified AI Client & Transport
 // ============================================================
 
-import { OpenAI, CallError, Role } from 'byokit/client';
+import { ApiProtocol, OpenAI, CallError, Role } from 'byokit/client';
 import { trackAIRequest } from './ai-diagnostics';
 import {
   PROVIDER_CATALOG,
@@ -73,6 +73,30 @@ export interface AICreditInfo {
   error?: string;
 }
 
+// BYOKit 0.3.1 rejects Claude thinking blocks. Remove this shim once BYOKit skips them.
+const fetchWithoutThinkingBlocks: typeof fetch = async (input, init) => {
+  const response = await fetch(input, init);
+  if (!response.ok) return response;
+
+  try {
+    const data = await response.clone().json();
+    if (!Array.isArray(data?.content)) return response;
+
+    const content = data.content.filter(
+      (block: { type?: string }) => block?.type !== 'thinking' && block?.type !== 'redacted_thinking'
+    );
+    if (content.length === data.content.length) return response;
+
+    return new Response(JSON.stringify({ ...data, content }), {
+      status: response.status,
+      statusText: response.statusText,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  } catch {
+    return response;
+  }
+};
+
 /** Execute directly through BYOKit; NutEgg owns diagnostics and UI error codes. */
 export async function chatAI(
   prompt: string,
@@ -95,7 +119,11 @@ export async function chatAI(
             messages: [{ role: Role.User, content: prompt }],
             max_tokens: maxTokens,
           },
-          { signal, timeoutMs: 180000 }
+          {
+            signal,
+            timeoutMs: 180000,
+            ...(config.client.protocol === ApiProtocol.Claude ? { fetch: fetchWithoutThinkingBlocks } : {}),
+          }
         );
         recordCacheUsage(response);
         return response.choices[0].message.content || '';
