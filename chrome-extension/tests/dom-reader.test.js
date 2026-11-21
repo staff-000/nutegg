@@ -23,6 +23,28 @@ function context(t, w, ms = 5000) {
   t.after(() => c.dispose());
   return c;
 }
+test('text copies are inert and cannot autoplay Weibo live photos or alter original players', t => {
+  const w = page(t, '<main><p>Post text.</p><video autoplay src="live-photo.mov"></video><audio autoplay src="audio.mp3"></audio><iframe src="about:blank"></iframe><object data="media.mov"></object><embed src="media.mov"><script>ignored()</script></main>', 'https://weibo.com/');
+  const main = w.document.querySelector('main');
+  const video = main.querySelector('video');
+  video.muted = true; // Weibo sets a property without a muted HTML attribute.
+  const before = main.innerHTML;
+  assert.equal(video.hasAttribute('muted'), false);
+  let liveClones = 0;
+  main.cloneNode = () => { liveClones++; throw new Error('Must not clone in the live document'); };
+  const clone = w.cloneCaptureText(main);
+  assert.equal(clone.ownerDocument.defaultView, null);
+  assert.equal(clone.querySelectorAll('video,audio,iframe,object,embed,script').length, 0);
+  assert.match(clone.textContent, /Post text/);
+  assert.equal(w.extractText(main), 'Post text.');
+  assert.equal(w.findCaptureContainer(), main);
+  assert.equal(liveClones, 0);
+  assert.equal(main.innerHTML, before);
+  assert.equal(video.muted, true);
+  assert.equal(video.autoplay, true);
+  assert.equal(video.paused, true);
+});
+
 test('hostname and path detection reject unrelated URLs and lookalikes', t => {
   for (const url of [
     'https://www.netflix.com/title/123',
