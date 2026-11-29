@@ -77,12 +77,12 @@ function findCurrentNode(nodes, progress) {
       const s = toSec(n.time);
       if (s !== null) return s;
     }
-    const fromName = helpers?.extractTimestamp?.(n.name) || (typeof n.name === 'string' && toSec(n.name));
+    const fromName = typeof n.name === 'string' ? toSec(helpers?.extractTimestamp?.(n.name) || n.name) : null;
     if (fromName !== null && fromName !== undefined) return fromName;
     if (Array.isArray(n.sources)) {
       for (const s of n.sources) {
         if (s && s.ref) {
-          const inRef = helpers?.extractTimestamp?.(s.ref) || toSec(s.ref);
+          const inRef = toSec(helpers?.extractTimestamp?.(s.ref) || s.ref);
           if (inRef !== null && inRef !== undefined) return inRef;
         }
       }
