@@ -79,6 +79,28 @@ describe('Video Speed Adjuster', () => {
     dom.window.close();
   });
 
+  it('panel shortcuts accept focused range sliders while polling preserves the saved preference', async () => {
+    const { InteractionAction } = require('../src/popup/action/interaction.js');
+    const dom = new JSDOM('<input type="range">');
+    try {
+      const changes = [];
+      const action = new InteractionAction({ tabStateManager: {
+        viewModel: () => ({ playbackPosition: { type: 'video' } }),
+        dispatch: () => {},
+      }, settings: { preferredVideoSpeed: 2, setPreferredVideoSpeed: rate => changes.push(rate) },
+      pageExtractor: { getPagePosition: async () => ({ type: 'video', playbackRate: 1 }) } });
+      action.adjustPlaybackRate = delta => changes.push(delta);
+      dom.window.addEventListener('keydown', event => action.handlePlaybackSpeedShortcut(event), true);
+      dom.window.document.querySelector('input').dispatchEvent(new dom.window.KeyboardEvent('keydown', {
+        key: '+', bubbles: true, cancelable: true,
+      }));
+      assert.deepEqual(changes, [0.25]);
+      action.playbackOwner = () => ({ tabId: 1, tab: { pageGeneration: 1 }, options: { isCurrent: () => true } });
+      await action.updateMindmapPosition();
+      assert.deepEqual(changes, [0.25]);
+    } finally { dom.window.close(); }
+  });
+
   it('supports piecewise 0.25x to 16x speed stops and formatting', () => {
     assert.equal(VIDEO_SPEED_STOPS[0], 0.25);
     assert.equal(VIDEO_SPEED_STOPS[VIDEO_SPEED_STOPS.length - 1], 16);

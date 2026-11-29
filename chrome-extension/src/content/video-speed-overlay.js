@@ -595,7 +595,7 @@
     window.__nuteggAppliedSpeedKey = videoKey;
     if (isNewVideo) window.__nuteggAppliedSpeedAt = Date.now();
     try {
-      video.playbackRate = pref;
+      speedUtils.controlPlaybackRate(video, pref);
     } catch {}
   }
 
@@ -606,7 +606,7 @@
     const video = currentVideo || findActiveVideo(document);
     if (video && speedUtils.isSpeedControllableVideo(video) !== false) {
       try {
-        video.playbackRate = rounded;
+        speedUtils.controlPlaybackRate(video, rounded);
         const key = getVideoKey(video);
         window.__nuteggAppliedSpeedKey = key;
         userExplicitRateKey = key;

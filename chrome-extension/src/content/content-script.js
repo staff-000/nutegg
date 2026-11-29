@@ -256,7 +256,7 @@ function nuteggPlaybackOwned(message) {
 function nuteggApplyPlaybackRate(video, rate) {
   if (globalThis.NutEggVideoSpeed?.isSpeedControllableVideo?.(video) === false) throw new Error('player_unavailable');
   const rounded = Math.round(rate * 100) / 100;
-  video.playbackRate = rounded;
+  NutEggVideoSpeed.controlPlaybackRate(video, rounded);
   if (Math.abs(video.playbackRate - rounded) > 0.01) throw new Error('rate_failed');
   window.__nuteggAppliedSpeedKey = `${NutEggPageIdentity.playbackPageKey(location.href)}|${video.currentSrc || video.src || ''}`;
 }
@@ -269,12 +269,15 @@ function nuteggSpeedPresetFromEvent(event) {
 }
 
 // The page and extension iframe have separate keyboard event streams.
-if (window.__nuteggSpeedShortcut) document.removeEventListener('keydown', window.__nuteggSpeedShortcut, true);
+if (window.__nuteggSpeedShortcut) {
+  document.removeEventListener('keydown', window.__nuteggSpeedShortcut, true);
+  window.removeEventListener('keydown', window.__nuteggSpeedShortcut, true);
+}
 window.__nuteggSpeedShortcut = event => {
   if (window.__nuteggVideoSpeedEnabled === false) return;
   if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.composedPath().some(node => node.isContentEditable ||
-      node.matches?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="searchbox"],[role="combobox"],[role="spinbutton"]'))) return;
+      node.matches?.('input:not([type="range"]),textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="searchbox"],[role="combobox"],[role="spinbutton"]'))) return;
   const preset = nuteggSpeedPresetFromEvent(event);
   const delta = preset == null ? (['+', '='].includes(event.key) ? 0.25 : ['-', '_'].includes(event.key) ? -0.25 : 0) : 0;
   if (preset == null && !delta) return;
@@ -290,7 +293,7 @@ window.__nuteggSpeedShortcut = event => {
     event.stopImmediatePropagation();
   } catch {}
 };
-document.addEventListener('keydown', window.__nuteggSpeedShortcut, true);
+window.addEventListener('keydown', window.__nuteggSpeedShortcut, true);
 async function nuteggSeek(message) {
   const seconds = Number(message.seconds);
   if (!Number.isFinite(seconds) || seconds < 0)
@@ -554,7 +557,7 @@ function resolvePageReadiness(sendResponse) {
           window.__nuteggAppliedSpeedKey = videoKey;
           window.__nuteggAppliedSpeedAt = Date.now();
           try {
-            video.playbackRate = Math.round(pref * 100) / 100;
+            NutEggVideoSpeed.controlPlaybackRate(video, Math.round(pref * 100) / 100);
           } catch {}
         }
         sendResponse({
