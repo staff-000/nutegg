@@ -470,7 +470,7 @@ describe('Video Speed Adjuster', () => {
     );
   });
 
-  it('supports Shift+2/3/4/5 shortcuts for 2x/3x/4x/5x in panel InteractionAction', async () => {
+  it('supports Shift+1/2/3/4/5 shortcuts for 1x/2x/3x/4x/5x in panel InteractionAction', async () => {
     globalThis.chrome = { storage: { local: { set: () => {} } } };
     const { SettingsState } = require(path.resolve(__dirname, '../src/popup/state/settings-state.js'));
     const { TabStateManager } = require(path.resolve(__dirname, '../src/popup/state/tab-state.js'));
@@ -518,8 +518,9 @@ describe('Video Speed Adjuster', () => {
     assert.equal(fire('#', 'Digit3'), true);
     assert.equal(fire('$', 'Digit4'), true);
     assert.equal(fire('%', 'Digit5'), true);
+    assert.equal(fire('!', 'Digit1'), true);
     await new Promise(r => setTimeout(r, 10));
-    assert.deepEqual(setCalls, [2, 3, 4, 5]);
+    assert.deepEqual(setCalls, [2, 3, 4, 5, 1]);
   });
 
   it('keeps preferred speed across SPA video switches even when player resets playbackRate to 1x on load', async () => {

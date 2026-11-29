@@ -336,3 +336,21 @@ test('speed restores after a delayed resume reset and later player listeners', a
   await new Promise(resolve => f.win.setTimeout(resolve, 20));
   assert.equal(video.playbackRate, 1);
 });
+
+
+test('one Shift+1 replaces the remembered speed even with a pending restoration', async t => {
+  const f = setup(t); const video = f.win.document.querySelector('video'); player(video);
+  for (const code of ['Digit1', '']) {
+    await f.extractor.setPlaybackRate(42, 3);
+    video.playbackRate = 1;
+    video.dispatchEvent(new f.win.Event('ratechange'));
+    const event = new f.win.KeyboardEvent('keydown', {
+      key: '!', code, shiftKey: true, bubbles: true, cancelable: true,
+    });
+    assert.equal(f.win.document.dispatchEvent(event), false);
+    for (const name of ['pause', 'play', 'playing']) video.dispatchEvent(new f.win.Event(name));
+    await new Promise(resolve => f.win.setTimeout(resolve, 30));
+    assert.equal(video.playbackRate, 1);
+    assert.ok(f.messages.some(message => message.action === 'set-preferred-video-speed' && message.rate === 1));
+  }
+});

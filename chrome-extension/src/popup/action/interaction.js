@@ -122,8 +122,8 @@ class InteractionAction {
     if (!globalThis.NutEggUI?.isVideoView?.(this.store.viewModel())) return;
     let preset = null;
     if (event.shiftKey) {
-      const codeMap = { Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5 };
-      const keyMap = { 2: 2, '@': 2, 3: 3, '#': 3, 4: 4, $: 4, 5: 5, '%': 5 };
+      const codeMap = { Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5 };
+      const keyMap = { 1: 1, '!': 1, 2: 2, '@': 2, 3: 3, '#': 3, 4: 4, $: 4, 5: 5, '%': 5 };
       preset = codeMap[event.code] || keyMap[event.key] || null;
     }
     if (preset != null) {

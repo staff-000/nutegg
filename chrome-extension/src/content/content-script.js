@@ -262,9 +262,9 @@ function nuteggApplyPlaybackRate(video, rate) {
 }
 function nuteggSpeedPresetFromEvent(event) {
   if (!event.shiftKey) return null;
-  const codeMap = { Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5 };
+  const codeMap = { Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5 };
   if (codeMap[event.code]) return codeMap[event.code];
-  const keyMap = { 2: 2, '@': 2, 3: 3, '#': 3, 4: 4, $: 4, 5: 5, '%': 5 };
+  const keyMap = { 1: 1, '!': 1, 2: 2, '@': 2, 3: 3, '#': 3, 4: 4, $: 4, 5: 5, '%': 5 };
   return keyMap[event.key] || null;
 }
 
