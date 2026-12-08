@@ -7,6 +7,19 @@
     15, 16,
   ]);
 
+  function isSpeedControllableVideo(video) {
+    if (!video || video.closest?.('[data-livephoto],[data-live-photo]')) return false;
+    const sources = [video.currentSrc, video.src,
+      ...Array.from(video.querySelectorAll?.('source[src]') || [], source => source.src)];
+    return !sources.some(src => {
+      if (!src) return false;
+      try {
+        const url = new URL(src, video.ownerDocument?.baseURI);
+        return Array.from(url.searchParams.keys()).some(key => /^(?:livephoto|live_photo)$/i.test(key));
+      } catch { return false; }
+    });
+  }
+
   function rateToVideoSpeedIndex(rate) {
     const num = Number(rate);
     if (!Number.isFinite(num) || num <= 0) return 3; // 1x
@@ -82,7 +95,50 @@
     controlEl.style.setProperty('--speed-progress', progress);
   }
 
+  // Keep explicit selections through player pause/resume resets, independently of the overlay.
+  const controlledVideos = globalScope.NutEggVideoSpeed?.controlledVideos || new WeakMap();
+
+  function controlPlaybackRate(video, rate) {
+    if (!isSpeedControllableVideo(video)) return;
+    const key = () => `${globalScope.location?.href || ''}|${video.currentSrc || video.src || ''}`;
+    let state = controlledVideos.get(video);
+    if (!state) {
+      state = { rate, key: key(), restoring: false, attempts: 0, timer: null };
+      controlledVideos.set(video, state);
+      const restore = () => {
+        if (state.restoring || state.key !== key() || !isSpeedControllableVideo(video) ||
+            globalScope.__nuteggVideoSpeedEnabled === false || video.playbackRate !== 1 ||
+            state.rate === 1 || state.attempts >= 3) return;
+        state.attempts++;
+        state.restoring = true;
+        try { video.playbackRate = state.rate; } catch {} finally { state.restoring = false; }
+      };
+      const scheduleRestore = () => {
+        if (state.timer != null || state.attempts >= 3) return;
+        // Player handlers can reset speed after our lifecycle listener has run.
+        // Restore on the next task, including resets delivered after playback resumes.
+        state.timer = globalScope.setTimeout(() => {
+          state.timer = null;
+          if (video.isConnected) restore();
+        }, 0);
+      };
+      for (const name of ['pause', 'play', 'playing']) video.addEventListener(name, () => {
+        state.attempts = 0;
+        restore();
+        scheduleRestore();
+      });
+      video.addEventListener('ratechange', scheduleRestore);
+    }
+    state.rate = rate;
+    state.key = key();
+    state.attempts = 0;
+    video.playbackRate = rate;
+  }
+
   const exported = {
+    controlledVideos,
+    controlPlaybackRate,
+    isSpeedControllableVideo,
     VIDEO_SPEED_STOPS,
     rateToVideoSpeedIndex,
     videoSpeedIndexToRate,

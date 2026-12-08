@@ -141,8 +141,25 @@ async function captureFetchText(url, opts = {}, timeoutMs = 8000, context) {
   }
 }
 
+var CAPTURE_INERT_DOCUMENTS = new WeakMap();
+
+// cloneNode() in the live document copies autoplay/src, but not a player’s
+// JavaScript-only mute state. Even a detached copy can start audible playback.
+// Import into a document without a browsing context before removing active media.
+function cloneCaptureText(element) {
+  const owner = element.ownerDocument || document;
+  let inert = CAPTURE_INERT_DOCUMENTS.get(owner);
+  if (!inert) {
+    inert = owner.implementation.createHTMLDocument('');
+    CAPTURE_INERT_DOCUMENTS.set(owner, inert);
+  }
+  const clone = inert.importNode(element, true);
+  clone.querySelectorAll('script,style,noscript,video,audio,iframe,object,embed').forEach(node => node.remove());
+  return clone;
+}
+
 function extractText(element) {
-  const clone = element.cloneNode(true);
+  const clone = cloneCaptureText(element);
   clone
     .querySelectorAll('script, style, noscript, svg, img, video, audio, iframe, nav, footer')
     .forEach(el => el.remove());

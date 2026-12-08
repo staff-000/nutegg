@@ -267,3 +267,23 @@ test('unknown playback clears Here and a new render never reuses the previous vi
   component.updateProgress(null);
   assert.equal(document.querySelector('.mindmap-current-badge'), null);
 });
+
+
+test('video progress advances through timestamps in source refs and node names', t => {
+  const dom = new JSDOM('<div id="mindmap-section"><div id="mindmap-tree"></div></div>');
+  const previousDocument = global.document;
+  global.document = dom.window.document;
+  t.after(() => { global.document = previousDocument; dom.window.close(); });
+  const component = new MindmapComponent(document);
+  const nodes = [
+    { name: 'Intro', time: '00:00' },
+    { name: 'Mechanism', sources: [{ ref: '[03:00]' }] },
+    { name: 'Conclusion [06:00]' },
+  ];
+  component.render(nodes, true, { type: 'video', currentTime: 0 });
+  component.updateProgress({ type: 'video', currentTime: 240 });
+  assert.equal(component.currentNode, nodes[1]);
+  component.updateProgress({ type: 'video', currentTime: 400 });
+  assert.equal(component.currentNode, nodes[2]);
+  assert.match(document.querySelector('.mindmap-node.is-current').textContent, /Conclusion/);
+});

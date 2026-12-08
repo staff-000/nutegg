@@ -207,12 +207,13 @@ test('initial speed sync preserves existing non-normal speeds and reports them t
   }
 });
 
-test('saved speed initializes normal playback once and later follows website changes', async t => {
+test('saved speed survives a paused player resetting to normal playback', async t => {
   const f = setup(t); const video = f.win.document.querySelector('video'); player(video);
   assert.equal((await f.extractor.getPagePosition(42, null, { preferredRate: 2 })).playbackRate, 2);
   video.playbackRate = 1;
-  assert.equal((await f.extractor.getPagePosition(42, null, { preferredRate: 2 })).playbackRate, 1);
-  assert.equal(video.playbackRate, 1);
+  await new Promise(resolve => f.win.setTimeout(resolve, 20));
+  assert.equal((await f.extractor.getPagePosition(42, null, { preferredRate: 2 })).playbackRate, 2);
+  assert.equal(video.playbackRate, 2);
 });
 
 test('page speed shortcuts follow the live player, clamp rates, and survive reinjection once', async t => {
@@ -268,4 +269,88 @@ test('message editors keep speed shortcut characters and receive their keyboard 
     }
   }
   assert.equal(received, targets.length * 4);
+});
+
+test('live photos never receive preferred speeds, panel commands, or keyboard shortcuts', async t => {
+  const f = setup(t, '<video src="https://video.weibo.com/media/play?livephoto=https%3A%2F%2Fexample.com%2Fphoto.mov"></video>');
+  f.navigate('https://weibo.com/');
+  const video = f.win.document.querySelector('video'); player(video);
+  let writes = 0, rate = 1;
+  Object.defineProperty(video, 'playbackRate', { get: () => rate, set: value => { writes++; rate = value; } });
+  assert.equal((await f.extractor.getPagePosition(42, null, { preferredRate: 3 })).type, 'text');
+  await assert.rejects(f.extractor.setPlaybackRate(42, 2), { code: 'player_unavailable' });
+  for (const key of ['+', '-']) {
+    assert.equal(f.win.document.dispatchEvent(new f.win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), true);
+  }
+  assert.equal(writes, 0);
+  assert.equal(rate, 1);
+  const normal = f.win.document.createElement('video'); normal.src = 'https://example.com/movie.mp4';
+  f.win.document.body.append(normal); player(normal);
+  assert.equal((await f.extractor.setPlaybackRate(42, 2)).playbackRate, 2);
+  assert.equal(normal.playbackRate, 2);
+  assert.equal(writes, 0);
+});
+
+test('explicit speed survives pause resets without an on-page overlay and accepts explicit 1x', async t => {
+  const f = setup(t); const video = f.win.document.querySelector('video'); player(video);
+  await f.extractor.setPlaybackRate(42, 2);
+  video.dispatchEvent(new f.win.Event('pause'));
+  video.playbackRate = 1;
+  video.dispatchEvent(new f.win.Event('ratechange'));
+  await new Promise(resolve => f.win.setTimeout(resolve, 20));
+  assert.equal(video.playbackRate, 2);
+  video.playbackRate = 1;
+  video.dispatchEvent(new f.win.Event('playing'));
+  assert.equal(video.playbackRate, 2);
+  await f.extractor.setPlaybackRate(42, 1);
+  video.dispatchEvent(new f.win.Event('pause'));
+  assert.equal(video.playbackRate, 1);
+});
+
+test('page shortcuts work on speed and seek sliders before player controls consume events', async t => {
+  const f = setup(t, '<div id="movie_player"><video></video><input type="range"></div>');
+  const video = f.win.document.querySelector('video'); player(video);
+  const slider = f.win.document.querySelector('input');
+  slider.addEventListener('keydown', event => event.stopImmediatePropagation());
+  slider.dispatchEvent(new f.win.KeyboardEvent('keydown', { key: '+', bubbles: true, cancelable: true }));
+  assert.equal(video.playbackRate, 1.25);
+  slider.dispatchEvent(new f.win.KeyboardEvent('keydown', { key: '3', code: 'Digit3', shiftKey: true, bubbles: true, cancelable: true }));
+  assert.equal(video.playbackRate, 3);
+});
+
+
+test('speed restores after a delayed resume reset and later player listeners', async t => {
+  const f = setup(t); const video = f.win.document.querySelector('video'); player(video);
+  Object.defineProperty(video, 'paused', { configurable: true, value: false });
+  await f.extractor.setPlaybackRate(42, 3);
+  video.addEventListener('playing', () => {
+    f.win.setTimeout(() => {
+      video.playbackRate = 1;
+      video.dispatchEvent(new f.win.Event('ratechange'));
+    }, 10);
+  });
+  video.dispatchEvent(new f.win.Event('playing'));
+  await new Promise(resolve => f.win.setTimeout(resolve, 50));
+  assert.equal(video.playbackRate, 3);
+  await f.extractor.setPlaybackRate(42, 1);
+  await new Promise(resolve => f.win.setTimeout(resolve, 20));
+  assert.equal(video.playbackRate, 1);
+});
+
+
+test('one Shift+1 replaces the remembered speed even with a pending restoration', async t => {
+  const f = setup(t); const video = f.win.document.querySelector('video'); player(video);
+  for (const code of ['Digit1', '']) {
+    await f.extractor.setPlaybackRate(42, 3);
+    video.playbackRate = 1;
+    video.dispatchEvent(new f.win.Event('ratechange'));
+    const event = new f.win.KeyboardEvent('keydown', {
+      key: '!', code, shiftKey: true, bubbles: true, cancelable: true,
+    });
+    assert.equal(f.win.document.dispatchEvent(event), false);
+    for (const name of ['pause', 'play', 'playing']) video.dispatchEvent(new f.win.Event(name));
+    await new Promise(resolve => f.win.setTimeout(resolve, 30));
+    assert.equal(video.playbackRate, 1);
+    assert.ok(f.messages.some(message => message.action === 'set-preferred-video-speed' && message.rate === 1));
+  }
 });

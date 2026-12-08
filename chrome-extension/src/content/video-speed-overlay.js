@@ -26,9 +26,10 @@
       typeof globalScope.__nuteggPlaybackPlayer === 'function'
     ) {
       const player = globalScope.__nuteggPlaybackPlayer();
-      if (player) return player;
+      if (player && globalScope.NutEggVideoSpeed?.isSpeedControllableVideo?.(player) !== false) return player;
     }
-    const videos = Array.from(container.querySelectorAll('video'));
+    const videos = Array.from(container.querySelectorAll('video'))
+      .filter(video => globalScope.NutEggVideoSpeed?.isSpeedControllableVideo?.(video) !== false);
     if (videos.length === 0) return null;
     return (
       videos.find(v => v.readyState > 0 && !v.paused && (v.currentSrc || v.src)) ||
@@ -580,6 +581,7 @@
 
   function applyPreferredSpeed(video, { fromLoadEvent = false } = {}) {
     if (!video || settings.videoSpeedEnabled === false) return;
+    if (speedUtils.isSpeedControllableVideo(video) === false) return;
     const pref = settings.preferredVideoSpeed;
     if (!Number.isFinite(pref) || pref < 0.25 || pref > 16 || pref === 1) return;
     if (video.playbackRate !== 1) return;
@@ -593,7 +595,7 @@
     window.__nuteggAppliedSpeedKey = videoKey;
     if (isNewVideo) window.__nuteggAppliedSpeedAt = Date.now();
     try {
-      video.playbackRate = pref;
+      speedUtils.controlPlaybackRate(video, pref);
     } catch {}
   }
 
@@ -602,9 +604,9 @@
     if (!Number.isFinite(rounded) || rounded < 0.25 || rounded > 16) return;
     renderRate(rounded);
     const video = currentVideo || findActiveVideo(document);
-    if (video) {
+    if (video && speedUtils.isSpeedControllableVideo(video) !== false) {
       try {
-        video.playbackRate = rounded;
+        speedUtils.controlPlaybackRate(video, rounded);
         const key = getVideoKey(video);
         window.__nuteggAppliedSpeedKey = key;
         userExplicitRateKey = key;

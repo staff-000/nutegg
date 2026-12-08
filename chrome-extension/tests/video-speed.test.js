@@ -44,6 +44,17 @@ function loadPopupHtmlDom() {
 }
 
 describe('Video Speed Adjuster', () => {
+  it('excludes live-photo sources and markers from speed overlays without excluding ordinary short videos', () => {
+    const dom = new JSDOM('<div><video id="live" src="https://video.weibo.com/media/play?livephoto=https%3A%2F%2Fexample.com%2Fphoto.mov"></video></div><div data-live-photo><video id="marked" src="blob:photo"></video></div><video id="track"><source src="https://example.com/play?live_photo=1"></video>', { url: 'https://weibo.com/' });
+    const doc = dom.window.document;
+    for (const video of doc.querySelectorAll('video')) assert.equal(videoSpeedShared.isSpeedControllableVideo(video), false);
+    assert.equal(findMountTarget(doc, 'weibo.com', true), null);
+    const normal = doc.createElement('video'); normal.src = 'https://example.com/short.mov'; doc.body.append(normal);
+    assert.equal(videoSpeedShared.isSpeedControllableVideo(normal), true);
+    assert.equal(findMountTarget(doc, 'weibo.com', true).video, normal);
+    dom.window.close();
+  });
+
   it('panel speed shortcuts preserve message input, rich editors, shadow fields, and IME composition', () => {
     const { InteractionAction } = require('../src/popup/action/interaction.js');
     const dom = new JSDOM('<input><textarea></textarea><div contenteditable="true"><span>Message</span></div><div role="textbox"><span>Editor</span></div>');
@@ -66,6 +77,28 @@ describe('Video Speed Adjuster', () => {
     doc.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: '-', cancelable: true }));
     assert.deepEqual(changes, [0.25, -0.25]);
     dom.window.close();
+  });
+
+  it('panel shortcuts accept focused range sliders while polling preserves the saved preference', async () => {
+    const { InteractionAction } = require('../src/popup/action/interaction.js');
+    const dom = new JSDOM('<input type="range">');
+    try {
+      const changes = [];
+      const action = new InteractionAction({ tabStateManager: {
+        viewModel: () => ({ playbackPosition: { type: 'video' } }),
+        dispatch: () => {},
+      }, settings: { preferredVideoSpeed: 2, setPreferredVideoSpeed: rate => changes.push(rate) },
+      pageExtractor: { getPagePosition: async () => ({ type: 'video', playbackRate: 1 }) } });
+      action.adjustPlaybackRate = delta => changes.push(delta);
+      dom.window.addEventListener('keydown', event => action.handlePlaybackSpeedShortcut(event), true);
+      dom.window.document.querySelector('input').dispatchEvent(new dom.window.KeyboardEvent('keydown', {
+        key: '+', bubbles: true, cancelable: true,
+      }));
+      assert.deepEqual(changes, [0.25]);
+      action.playbackOwner = () => ({ tabId: 1, tab: { pageGeneration: 1 }, options: { isCurrent: () => true } });
+      await action.updateMindmapPosition();
+      assert.deepEqual(changes, [0.25]);
+    } finally { dom.window.close(); }
   });
 
   it('supports piecewise 0.25x to 16x speed stops and formatting', () => {
@@ -437,7 +470,7 @@ describe('Video Speed Adjuster', () => {
     );
   });
 
-  it('supports Shift+2/3/4/5 shortcuts for 2x/3x/4x/5x in panel InteractionAction', async () => {
+  it('supports Shift+1/2/3/4/5 shortcuts for 1x/2x/3x/4x/5x in panel InteractionAction', async () => {
     globalThis.chrome = { storage: { local: { set: () => {} } } };
     const { SettingsState } = require(path.resolve(__dirname, '../src/popup/state/settings-state.js'));
     const { TabStateManager } = require(path.resolve(__dirname, '../src/popup/state/tab-state.js'));
@@ -485,8 +518,9 @@ describe('Video Speed Adjuster', () => {
     assert.equal(fire('#', 'Digit3'), true);
     assert.equal(fire('$', 'Digit4'), true);
     assert.equal(fire('%', 'Digit5'), true);
+    assert.equal(fire('!', 'Digit1'), true);
     await new Promise(r => setTimeout(r, 10));
-    assert.deepEqual(setCalls, [2, 3, 4, 5]);
+    assert.deepEqual(setCalls, [2, 3, 4, 5, 1]);
   });
 
   it('keeps preferred speed across SPA video switches even when player resets playbackRate to 1x on load', async () => {

@@ -19,7 +19,7 @@
     return captureDOMRoots();
   }
   function plainText(el) {
-    const clone = el.cloneNode(true);
+    const clone = cloneCaptureText(el);
     clone
       .querySelectorAll('script, style, noscript, button, [hidden], [aria-hidden="true"]')
       .forEach(node => node.remove());

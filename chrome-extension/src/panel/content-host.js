@@ -149,6 +149,7 @@
     };
   }
   async function inspect() {
+    syncNavigation();
     clearTimeout(timer);
     clearTimeout(maxTimer);
     maxTimer = null;
@@ -205,7 +206,22 @@
     host?.remove();
     host = frame = null;
   }
+  // A cached result can open the new page's panel before the URL poll runs.
+  // Consume navigation before inspecting/showing, so that poll cannot remove it.
+  function syncNavigation() {
+    if (lastUrl === location.href) return false;
+    const changed = NutEggPageIdentity.capturePageKey(lastUrl) !== NutEggPageIdentity.capturePageKey(location.href);
+    lastUrl = location.href;
+    epoch++;
+    if (changed) {
+      settledKey = '';
+      prefetchingKey = '';
+      remove();
+    }
+    return true;
+  }
   function show(messageData) {
+    syncNavigation();
     remove();
     lastSettings = messageData.settings;
     host = document.createElement('div');
@@ -328,6 +344,7 @@
       respond({ ok: true });
     }
     if (data.action === 'capture-navigation') {
+      syncNavigation();
       settledKey = '';
       schedule();
     }
@@ -351,17 +368,7 @@
       schedule();
   }).observe(document.documentElement, { subtree: true, childList: true });
   setInterval(() => {
-    if (lastUrl !== location.href) {
-      const changed = NutEggPageIdentity.capturePageKey(lastUrl) !== NutEggPageIdentity.capturePageKey(location.href);
-      lastUrl = location.href;
-      epoch++;
-      if (changed) {
-        settledKey = '';
-        prefetchingKey = '';
-        remove();
-      }
-      schedule();
-    }
+    if (syncNavigation()) schedule();
   }, 750);
   for (const eventName of ['loadedmetadata', 'durationchange']) document.addEventListener(eventName, event => {
     if (host || event.target.closest?.('[data-nutegg-ui]')) return;

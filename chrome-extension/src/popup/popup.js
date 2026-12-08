@@ -163,7 +163,7 @@ async function initPopup() {
   c.onScopeChange = scope => activeDraft({ customQuestionsScope: scope });
   c.onSpeedChange = rate => interactionAction.setPlaybackRate(rate);
   r.onSpeedChange = rate => interactionAction.setPlaybackRate(rate);
-  document.addEventListener('keydown', event => interactionAction.handlePlaybackSpeedShortcut(event));
+  window.addEventListener('keydown', event => interactionAction.handlePlaybackSpeedShortcut(event), true);
   click(q.followupBtn, () => interactionAction.handleFollowUp());
   q.followupInput?.addEventListener('keydown', event => {
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey || event.shiftKey)) {

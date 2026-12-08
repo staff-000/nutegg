@@ -120,7 +120,7 @@ function findCaptureContainer(context) {
       context?.check();
       let text = node.textContent?.trim() || '';
       try {
-        const clean = node.cloneNode(true);
+        const clean = cloneCaptureText(node);
         clean
           .querySelectorAll(
             'script,style,noscript,nav,footer,button,.comments,#comments,.sidebar,.ads,[hidden],[aria-hidden="true"]'
